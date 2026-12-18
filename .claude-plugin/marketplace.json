@@ -1,0 +1,11 @@
+{
+  "name": "human-messages",
+  "owner": { "name": "mktawileh" },
+  "plugins": [
+    {
+      "name": "human-messages",
+      "source": "./",
+      "description": "Write messages like a human: short, plain, formal-but-casual, no em dashes, US or UK."
+    }
+  ]
+}

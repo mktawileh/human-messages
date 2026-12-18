@@ -1,0 +1,9 @@
+{
+  "name": "human-messages",
+  "version": "1.0.0",
+  "description": "Claude writes messages the way people actually type them: short, plain, formal-but-casual, no em dashes, no AI tells. US or UK.",
+  "author": { "name": "mktawileh" },
+  "repository": "https://github.com/mktawileh/human-messages",
+  "license": "MIT",
+  "keywords": ["writing", "messages", "slack", "email", "tone", "human"]
+}
