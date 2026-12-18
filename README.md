@@ -15,17 +15,34 @@ It works for Slack, Teams, WhatsApp, texts, DMs, emails, client updates and repl
 
 ## Install
 
-**All your projects (global):**
+Works on macOS, Linux and Windows. Python 3 is only needed for the draft checker.
+
+**macOS / Linux, all your projects (global):**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mktawileh/human-messages/main/install.sh | bash
 ```
 
-**One project only** (run from the project root):
+One project only (run from the project root):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mktawileh/human-messages/main/install.sh | bash -s -- --project
 ```
+
+**Windows (PowerShell), global:**
+
+```powershell
+irm https://raw.githubusercontent.com/mktawileh/human-messages/main/install.ps1 | iex
+```
+
+One project, or with options (download the script first):
+
+```powershell
+irm https://raw.githubusercontent.com/mktawileh/human-messages/main/install.ps1 -OutFile install.ps1
+.\install.ps1 -Project -Locale UK -Signoff "Cheers, Sam"
+```
+
+PowerShell options mirror the bash ones: `-Project`, `-Dir`, `-Locale`, `-Tone`, `-Length`, `-Signoff`, `-Emoji`, `-Setup`, `-NoSetup`.
 
 **As a Claude Code plugin:**
 
@@ -110,6 +127,7 @@ Plus real shortcuts (fyi, btw, asap, lmk, eod, w/, &) and light US or UK idioms,
 Claude runs `scripts/check.py` on every draft and fixes what it flags. You can use it too:
 
 ```bash
+# Windows: "Hey, the build's green" | py -3 skills\human-messages\scripts\check.py
 echo "Hey, the build's green — shipping now; will update." | python3 skills/human-messages/scripts/check.py
 # em/en dash found: use a comma, a period or '->'
 # semicolon: split into two sentences

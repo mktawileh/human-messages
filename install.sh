@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Install the human-messages skill and add its config line to CLAUDE.md.
+# macOS and Linux (bash 3.2+). Windows: use install.ps1.
 #
 #   ./install.sh                         # global: ~/.claude (or $CLAUDE_CONFIG_DIR)
 #   ./install.sh --project [dir]         # one project: <dir>/.claude/skills + <dir>/CLAUDE.md
@@ -35,8 +36,13 @@ done
 # Where the skill source is: next to this script, or a fresh clone (curl | bash).
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd)/skills/human-messages"
 if [ ! -f "$SRC/SKILL.md" ]; then
-  TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-  git clone -q --depth 1 "$REPO" "$TMP/hm"
+  TMP="$(mktemp -d 2>/dev/null || mktemp -d -t hm)"; trap 'rm -rf "$TMP"' EXIT
+  if command -v git >/dev/null 2>&1; then
+    git clone -q --depth 1 "$REPO" "$TMP/hm"
+  else
+    mkdir -p "$TMP/hm"
+    curl -fsSL "$REPO/archive/refs/heads/main.tar.gz" | tar -xz -C "$TMP/hm" --strip-components=1
+  fi
   SRC="$TMP/hm/skills/human-messages"
 fi
 
@@ -120,14 +126,19 @@ $LINE
 <!-- human-messages:end -->"
 
 touch "$MD"
-if grep -q "<!-- human-messages:start -->" "$MD"; then
-  awk -v b="$BLOCK" '
-    /<!-- human-messages:start -->/ {print b; skip=1; next}
-    /<!-- human-messages:end -->/ {skip=0; next}
-    !skip {print}' "$MD" > "$MD.tmp" && mv "$MD.tmp" "$MD"
-else
-  printf '\n%s\n' "$BLOCK" >> "$MD"
-fi
+# Replace an existing block or append one. Pure bash: BSD awk (macOS) rejects
+# multi-line -v values, so no awk here.
+OUT="$MD.hm.tmp"; SKIP=0; DONE=0
+: > "$OUT"
+while IFS= read -r l || [ -n "$l" ]; do
+  case "$l" in
+    "<!-- human-messages:start -->"*) printf '%s\n' "$BLOCK" >> "$OUT"; SKIP=1; DONE=1; continue ;;
+    "<!-- human-messages:end -->"*) SKIP=0; continue ;;
+  esac
+  [ "$SKIP" = 0 ] && printf '%s\n' "$l" >> "$OUT"
+done < "$MD"
+[ "$DONE" = 0 ] && printf '\n%s\n' "$BLOCK" >> "$OUT"
+mv "$OUT" "$MD"
 
 echo "Installed skill -> $BASE/skills/human-messages"
 echo "Config line     -> $MD"

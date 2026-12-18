@@ -86,7 +86,7 @@ python3 "<skill-dir>/scripts/check.py" --locale US --length short --persona <per
 EOF
 ```
 
-`<skill-dir>` is the folder this SKILL.md lives in. Drop `--persona` when there's no persona file. If Python isn't available, check rules 1-10 by hand. A draft that fails any hard rule is not done.
+`<skill-dir>` is the folder this SKILL.md lives in. Drop `--persona` when there's no persona file. Use whichever Python exists: `python3` (macOS/Linux), `python` or `py -3` (Windows). On Windows PowerShell pipe the draft in instead of a heredoc: `@'<draft>'@ | py -3 "<skill-dir>\scripts\check.py"`. If Python isn't available, check rules 1-10 by hand. A draft that fails any hard rule is not done.
 
 ## Example
 

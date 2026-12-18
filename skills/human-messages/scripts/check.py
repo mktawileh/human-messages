@@ -47,7 +47,7 @@ def read_persona(path):
     """Return {key: value} from the simple `key: value` lines of persona.md."""
     out = {}
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             for line in f:
                 m = re.match(r"^([a-z-]+):\s*(.+?)\s*$", line.strip())
                 if m:
@@ -70,6 +70,13 @@ def main():
     a.emoji = a.emoji or (persona.get("emoji", "no") if persona.get("emoji") in ("no", "light") else "no")
     never = [w.strip().lower() for w in persona.get("never", "").split(",") if w.strip()]
 
+    # Windows consoles default to a legacy code page; read and print UTF-8 so
+    # em dashes and emoji are detected the same on every OS.
+    for stream in (sys.stdin, sys.stdout):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     text = sys.stdin.read().strip()
     plain = re.sub(r"\b(e\.g|i\.e|etc|vs|approx)\.", r"\1", text, flags=re.I)
     if not text:
