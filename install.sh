@@ -5,12 +5,16 @@
 #   ./install.sh --project [dir]         # one project: <dir>/.claude/skills + <dir>/CLAUDE.md
 #   options: --locale US|UK  --tone casual-pro|casual|formal  --length short|medium
 #            --signoff "Best, Sam"  --emoji no|light
+#            --setup      always run the persona interview
+#            --no-setup   skip it (default when there's no terminal)
 #
-# Re-running updates the skill and replaces the config line (idempotent).
+# The interview builds persona.md, your messaging voice. Re-running updates the
+# skill and replaces the config line (idempotent). An existing persona is kept
+# unless you pass --setup.
 set -euo pipefail
 
 REPO="https://github.com/mktawileh/human-messages"
-SCOPE=global; DIR=""; LOCALE=US; TONE=casual-pro; LENGTH=short; SIGNOFF=""; EMOJI=no
+SCOPE=global; DIR=""; LOCALE=US; TONE=casual-pro; LENGTH=short; SIGNOFF=""; EMOJI=no; SETUP=auto
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) SCOPE=project; if [ $# -gt 1 ] && [ "${2#--}" = "$2" ]; then DIR="$2"; shift; fi ;;
@@ -20,7 +24,9 @@ while [ $# -gt 0 ]; do
     --length) LENGTH="$2"; shift ;;
     --signoff) SIGNOFF="$2"; shift ;;
     --emoji) EMOJI="$2"; shift ;;
-    -h|--help) sed -n 2,9p "$0"; exit 0 ;;
+    --setup) SETUP=yes ;;
+    --no-setup) SETUP=no ;;
+    -h|--help) sed -n 2,15p "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -44,8 +50,69 @@ mkdir -p "$BASE/skills"
 rm -rf "$BASE/skills/human-messages"
 cp -R "$SRC" "$BASE/skills/human-messages"
 
+# ---------------------------------------------------------------- persona
+PDIR="$BASE/human-messages"; PERSONA="$PDIR/persona.md"
+TTY=""; { [ -r /dev/tty ] && : < /dev/tty; } 2>/dev/null && TTY=/dev/tty
+if [ "$SETUP" = auto ]; then
+  if [ -n "$TTY" ] && [ ! -f "$PERSONA" ]; then SETUP=yes; else SETUP=no; fi
+fi
+if [ "$SETUP" = yes ] && [ -z "$TTY" ]; then
+  echo "No terminal for the persona interview. Ask Claude: \"set up my messaging persona\"." >&2; SETUP=no
+fi
+
+ask() { # ask "Question" "default" -> REPLY
+  local q="$1" d="$2"; printf '%s%s: ' "$q" "${d:+ [$d]}" > "$TTY"
+  IFS= read -r REPLY < "$TTY" || REPLY=""; [ -z "$REPLY" ] && REPLY="$d"; return 0
+}
+
+if [ "$SETUP" = yes ]; then
+  echo; echo "Let's build your messaging persona. Press Enter to keep a default." > "$TTY"; echo > "$TTY"
+  ask "1. Your name" ""; P_NAME="$REPLY"
+  ask "2. Your role" ""; P_ROLE="$REPLY"
+  ask "3. US or UK English" "$LOCALE"; LOCALE="$(echo "$REPLY" | tr a-z A-Z)"
+  ask "4. Default vibe (casual / casual-pro / formal)" "$TONE"; TONE="$REPLY"
+  ask "5. How you open a message" "Hey {first},"; P_GREET="$REPLY"
+  ask "6. Sign-off in chat (or none)" "none"; P_SC="$REPLY"
+  ask "7. Sign-off in email" "${SIGNOFF:-Best, ${P_NAME:-me}}"; P_SE="$REPLY"; SIGNOFF="$P_SE"
+  ask "8. Formality per audience" "team=casual, clients=casual-pro, leadership=casual-pro"; P_AUD="$REPLY"
+  ask "9. Shortcuts/phrases you use (comma list)" "btw, lmk, all set, sounds good"; P_USES="$REPLY"
+  ask "10. Words you'd never say (comma list)" ""; P_NEVER="$REPLY"
+  ask "11. Emoji (no / light)" "$EMOJI"; EMOJI="$REPLY"
+  ask "12. Habits (e.g. lowercase in Slack, no '!')" ""; P_QUIRKS="$REPLY"
+  echo "13. Paste 2-3 real messages you've sent, one per line. Empty line to finish:" > "$TTY"
+  P_SAMPLES=""
+  while IFS= read -r l < "$TTY"; do [ -z "$l" ] && break; P_SAMPLES="$P_SAMPLES- $l"$'\n'; done
+  mkdir -p "$PDIR"
+  {
+    echo "# Messaging persona"
+    echo "<!-- Your voice. Claude reads this before every message. Edit freely. -->"
+    echo
+    echo "name: ${P_NAME}"
+    echo "role: ${P_ROLE}"
+    echo "locale: ${LOCALE}"
+    echo "tone: ${TONE}"
+    echo "emoji: ${EMOJI}"
+    echo
+    echo "greeting: ${P_GREET}"
+    echo "signoff-chat: ${P_SC}"
+    echo "signoff-email: ${P_SE}"
+    echo
+    echo "audience: ${P_AUD}"
+    echo "uses: ${P_USES}"
+    echo "never: ${P_NEVER}"
+    echo "quirks: ${P_QUIRKS}"
+    echo
+    echo "samples:"
+    printf '%s' "$P_SAMPLES"
+  } > "$PERSONA"
+  echo > "$TTY"; echo "Persona saved -> $PERSONA" > "$TTY"
+fi
+
 LINE="human-messages: locale=$LOCALE tone=$TONE length=$LENGTH emoji=$EMOJI"
 [ -n "$SIGNOFF" ] && LINE="$LINE signoff=\"$SIGNOFF\""
+if [ -f "$PERSONA" ]; then
+  if [ "$SCOPE" = project ]; then LINE="$LINE persona=.claude/human-messages/persona.md"; else LINE="$LINE persona=$PERSONA"; fi
+fi
 BLOCK="<!-- human-messages:start -->
 ## Messages
 Every message a person will read (chat, DM, email, client reply): use the human-messages skill.
@@ -65,3 +132,4 @@ fi
 echo "Installed skill -> $BASE/skills/human-messages"
 echo "Config line     -> $MD"
 echo "  $LINE"
+[ -f "$PERSONA" ] || echo "Tip: ask Claude \"set up my messaging persona\" to build your voice."

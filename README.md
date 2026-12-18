@@ -46,6 +46,33 @@ human-messages: locale=US tone=casual-pro length=short emoji=no
 
 The plugin route doesn't edit `CLAUDE.md`. Paste the block above yourself if you want the config.
 
+## Your persona
+
+The installer starts with a short interview (about a minute, every question optional) and saves your voice to `persona.md`:
+
+```
+name: Tawileh
+locale: US
+greeting: Hey {first},
+signoff-email: Best, Tawileh
+audience: team=casual, clients=casual-pro, leadership=casual-pro
+uses: lmk, btw, all set
+never: per my last email
+quirks: no exclamation marks
+samples:
+- Hey Jay, fix is live on prod. Lmk if anything looks off.
+- all set on my end
+```
+
+Claude reads it before every message: your greeting and sign-offs, how casual to be with each audience, the phrases you actually use, the ones you'd never say, and the rhythm of your real messages. The checker blocks your `never` words too.
+
+- Global persona: `~/.claude/human-messages/persona.md`
+- Project persona: `.claude/human-messages/persona.md` (commit it to share a team voice)
+
+No terminal (CI, `curl | bash` without a TTY)? Skip it and ask Claude later: **"set up my messaging persona"**. Claude runs the same interview in chat and writes the file. Say it again anytime to change your voice, or just edit the file. Force the interview with `--setup`, skip it with `--no-setup`. A template lives at `skills/human-messages/templates/persona.md`.
+
+The hard rules always win over the persona, so no persona can bring back em dashes.
+
 ## Configure
 
 Pass options to the installer, or edit the line in `CLAUDE.md`. Re-running the installer replaces the line.
@@ -61,6 +88,7 @@ bash install.sh --locale UK --tone casual --signoff "Cheers, Sam"
 | `length` | `short` (60 words chat, 120 email), `medium` (double) | `short` |
 | `signoff` | any text | none in chat |
 | `emoji` | `no`, `light` (max 1) | `no` |
+| `persona` | path to `persona.md` | found automatically |
 
 ## The rules
 
@@ -87,7 +115,7 @@ echo "Hey, the build's green — shipping now; will update." | python3 skills/hu
 # semicolon: split into two sentences
 ```
 
-Flags: `--locale US|UK`, `--length short|medium`, `--kind chat|email`, `--emoji no|light`. Exits 1 when something needs fixing.
+Flags: `--locale US|UK`, `--length short|medium`, `--kind chat|email`, `--emoji no|light`, `--persona path/to/persona.md`. Exits 1 when something needs fixing.
 
 ## License
 

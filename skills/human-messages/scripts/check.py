@@ -2,7 +2,9 @@
 """Lint a message draft against the human-messages rules.
 
 Usage: python3 check.py [--locale US|UK] [--length short|medium] [--kind chat|email]
-                        [--emoji no|light] < draft.txt
+                        [--emoji no|light] [--persona persona.md] < draft.txt
+A persona file adds its `never:` words to the banned list and supplies locale/emoji
+defaults (explicit flags win).
 Exit 0 = clean, 1 = findings (printed one per line).
 """
 import argparse
@@ -41,13 +43,32 @@ def words(text):
     return re.findall(r"[A-Za-z0-9'&+/@.-]+", text)
 
 
+def read_persona(path):
+    """Return {key: value} from the simple `key: value` lines of persona.md."""
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"^([a-z-]+):\s*(.+?)\s*$", line.strip())
+                if m:
+                    out[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--locale", default="US", choices=["US", "UK"])
+    ap.add_argument("--persona", default=None)
+    ap.add_argument("--locale", default=None, choices=["US", "UK"])
     ap.add_argument("--length", default="short", choices=["short", "medium"])
     ap.add_argument("--kind", default=None, choices=["chat", "email"])
-    ap.add_argument("--emoji", default="no", choices=["no", "light"])
+    ap.add_argument("--emoji", default=None, choices=["no", "light"])
     a = ap.parse_args()
+    persona = read_persona(a.persona) if a.persona else {}
+    a.locale = a.locale or (persona.get("locale", "US").upper() if persona.get("locale", "US").upper() in ("US", "UK") else "US")
+    a.emoji = a.emoji or (persona.get("emoji", "no") if persona.get("emoji") in ("no", "light") else "no")
+    never = [w.strip().lower() for w in persona.get("never", "").split(",") if w.strip()]
 
     text = sys.stdin.read().strip()
     plain = re.sub(r"\b(e\.g|i\.e|etc|vs|approx)\.", r"\1", text, flags=re.I)
@@ -67,6 +88,9 @@ def main():
     for b in BANNED:
         if b in low:
             out.append(f"AI phrase: '{b}'")
+    for w in never:
+        if w in low:
+            out.append(f"persona says never: '{w}'")
     for u in UNCONTRACTED:
         if re.search(rf"\b{re.escape(u)}\b", low):
             out.append(f"use a contraction instead of '{u}'")
